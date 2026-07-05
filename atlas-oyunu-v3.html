@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Atlas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light only">
+<meta name="description" content="Atlas ile mobil sanal evcil hayvan oyunu.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="atlas_icon_192.png">
+<title>ATLAS v3 - Gerçek Hareket</title>
+<style>
+  :root { color-scheme:light; background:#fff; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html,body { width:100%; height:100%; overflow:hidden; touch-action:none; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif; background:#fff !important; color-scheme:light; }
+  body { background:#fff !important; }
+  #scene { position:fixed; inset:0; overflow:hidden;
+    background:
+      radial-gradient(circle at var(--sky-x,78%) 12%, rgba(255,229,158,.46) 0 10%, rgba(255,229,158,0) 22%),
+      linear-gradient(180deg,#dff3ff 0%,#f5fbff 38%,#fff7ec 72%,#ffffff 100%);
+    animation:skyDrift 90s linear infinite; }
+  #sun { position:absolute; right:-130px; top:7vh; width:120px; height:120px; border-radius:50%; background:radial-gradient(circle,#fff8d5 0%,#ffe49d 45%,transparent 72%); animation:sunDrift 92s linear infinite; }
+  .cloud { position:absolute; left:110vw; width:88px; height:28px; border-radius:40px; background:#fff; opacity:.82; animation:cloudReverse 70s linear infinite; }
+  .cloud:before,.cloud:after { content:""; position:absolute; border-radius:50%; background:#fff; }
+  .cloud:before { width:38px; height:38px; left:14px; top:-18px; }
+  .cloud:after { width:28px; height:28px; left:48px; top:-12px; }
+  .c1 { top:10vh; animation-delay:-20s; }
+  .c2 { top:20vh; transform:scale(.75); animation-duration:95s; animation-delay:-55s; }
+  @keyframes cloudReverse { from{ left:110vw } to{ left:-140px } }
+  @keyframes sunDrift { from{ transform:translateX(0); } to{ transform:translateX(calc(-110vw - 180px)); } }
+  @keyframes skyDrift { 0%{ --sky-x:86%; } 50%{ --sky-x:58%; } 100%{ --sky-x:22%; } }
+  #floorGlow { position:absolute; left:0; right:0; bottom:0; height:34%;
+    background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,236,208,.44) 72%,rgba(255,255,255,.74));
+    pointer-events:none; }
+
+  #dogShadow { display:none; }
+  #dogWrap { position:absolute; left:50%; bottom:16%; width:min(66vw,460px); aspect-ratio:960/760; transform:translateX(-50%); will-change:transform; touch-action:none; }
+  #dogCanvas { position:absolute; inset:0; width:100%; height:100%; mix-blend-mode:normal; filter:saturate(1.04) contrast(1.025); }
+  #petHit { position:absolute; inset:-12% -14%; touch-action:none; }
+  #videoBank { position:absolute; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }
+
+  .prop { position:absolute; bottom:15%; opacity:0; pointer-events:none; transform:scale(.45); transition:opacity .25s, transform .25s; }
+  .prop.on { opacity:1; transform:scale(1); }
+  #ball { position:fixed; z-index:32; width:62px; height:62px; border-radius:50%; background:transparent; box-shadow:none; filter:drop-shadow(0 12px 10px rgba(91,65,35,.24)); transform:translate(-50%,-50%) rotate(0deg) scale(.9); transition:opacity .12s, transform .12s; }
+  #ball.toy-plush { width:70px; height:70px; border-radius:22px; }
+  #toyImg { width:100%; height:100%; display:block; object-fit:contain; pointer-events:none; }
+  #tree { right:5%; bottom:13%; font-size:108px; }
+  .bowl { width:86px; height:44px; }
+  .bowl:before { content:""; position:absolute; left:0; bottom:0; width:86px; height:34px; border-radius:8px 8px 22px 22px; }
+  .bowl:after { content:""; position:absolute; left:7px; bottom:24px; width:72px; height:18px; border-radius:50%; }
+  #food { right:8%; }
+  #water { left:8%; }
+  #food,#water,#tree { display:none; }
+  #food:before { background:linear-gradient(#ff8a65,#df4918); }
+  #food:after { background:radial-gradient(ellipse,#895322 30%,#5d3517 100%); }
+  #water:before { background:linear-gradient(#64b5f6,#1976d2); }
+  #water:after { background:radial-gradient(ellipse,#d4f1ff 20%,#76c5f9 100%); }
+
+  #topbar { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:0; right:0; z-index:10; display:flex; justify-content:space-between; align-items:flex-start; padding:0 12px; pointer-events:none; }
+  .tag,.bank,#bubble { background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,248,238,.94)); border:1px solid rgba(132,96,56,.1); box-shadow:0 4px 12px rgba(91,65,35,.14); backdrop-filter:blur(8px); }
+  .tag { display:flex; align-items:center; gap:9px; border-radius:26px; padding:6px 16px 6px 6px; }
+  .tagInfo { display:flex; flex-direction:column; gap:1px; }
+  .tag .nm { color:#584434; font-size:18px; font-weight:900; line-height:1; }
+  .tag .lv { color:#bf8643; font-size:11px; font-weight:800; margin:2px 0 4px; }
+  .avatarRing { position:relative; flex:0 0 auto; width:50px; height:50px; border-radius:50%; padding:3px;
+    background:conic-gradient(#4fabf2 calc(var(--xp,15)*1%), #ffe0bd 0); }
+  .avatarRing .avatarImg { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; object-position:50% 4%; border:2px solid #fff; background:#fff; }
+  .xpTrack { width:76px; height:6px; border-radius:5px; background:#f1e6d3; box-shadow:inset 0 1px 2px rgba(97,70,44,.2); overflow:hidden; }
+  .xpFill { height:100%; width:0%; border-radius:5px; background:linear-gradient(90deg,#7cc3f5,#2f86c9); transition:width .4s; }
+  .bank { display:flex; align-items:center; gap:6px; border-radius:20px; padding:8px 16px; color:#584434; font-size:18px; font-weight:800; }
+  .needs { position:fixed; top:calc(88px + env(safe-area-inset-top)); z-index:10; display:flex; flex-direction:column; gap:10px; pointer-events:none; }
+  .needs.left { left:12px; } .needs.right { right:12px; }
+  .need { width:86px; border-radius:16px; padding:7px 8px 6px; text-align:center;
+    background:#fff8ee; border:1.5px solid rgba(74,52,35,.16);
+    box-shadow:0 3px 8px rgba(91,65,35,.16);
+    transition:transform .3s cubic-bezier(.34,1.56,.64,1); }
+  .need.bump { transform:scale(1.1) rotate(-2deg); }
+  .need[data-k="yemek"] { --ce:#ff9c56; }
+  .need[data-k="su"] { --ce:#55b0f2; }
+  .need[data-k="enerji"] { --ce:#ffc830; }
+  .need[data-k="oyun"] { --ce:#84d24e; }
+  .need[data-k="tuvalet"] { --ce:#69c17c; }
+  .need[data-k="sevgi"] { --ce:#ff7fa8; }
+  .nIcon { width:32px; height:32px; margin:0 auto 4px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:var(--ce,#ffb066); border:2px solid rgba(74,52,35,.5); font-size:16px; line-height:1; }
+  .need .lbl { display:block; color:#3a2818; font-size:10px; font-weight:900; line-height:1.15; margin-bottom:4px; }
+  .barTrack { width:100%; height:6px; border-radius:5px; background:#f1e6d3; box-shadow:inset 0 1px 2px rgba(97,70,44,.18); overflow:hidden; }
+  .barFill { height:100%; width:0%; border-radius:5px; background:var(--ce,#ffb066); transition:width .5s; }
+  .pct { display:block; margin-top:3px; color:#8a6f52; font-size:8.5px; font-weight:800; }
+  .low .nIcon { animation:ringWarn 1s infinite; }
+  @keyframes ringWarn { 0%,100%{ box-shadow:0 0 0 0 rgba(255,80,80,.65) } 50%{ box-shadow:0 0 0 5px rgba(255,80,80,0) } }
+  #bubble { position:fixed; left:50%; top:calc(92px + env(safe-area-inset-top)); z-index:9; transform:translateX(-50%); max-width:62%; border-radius:18px; padding:8px 18px; color:#594838; font-size:15px; font-weight:800; text-align:center; transition:left .18s, top .18s, transform .18s; }
+  #bubble:after { content:""; position:absolute; left:50%; bottom:-8px; transform:translateX(-50%); border:9px solid transparent; border-top-color:rgba(255,255,255,.9); border-bottom:0; }
+  #actions { position:fixed; left:0; right:0; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:10; margin:0 auto;
+    display:flex; justify-content:center; align-items:flex-end; gap:12px; width:max-content; max-width:96vw;
+    padding:13px 20px 10px; border-radius:999px; background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,248,238,.94));
+    border:1px solid rgba(132,96,56,.12); box-shadow:0 6px 18px rgba(91,65,35,.18); backdrop-filter:blur(10px); }
+  .act { position:relative; display:flex; flex-direction:column; align-items:center; flex:0 0 auto;
+    background:none; border:0; padding:0; font-family:inherit; cursor:pointer; }
+  .act .i { position:relative; display:flex; align-items:center; justify-content:center; width:54px; height:54px; margin:0 auto 5px; border-radius:50%; font-size:24px; line-height:1;
+    background:linear-gradient(180deg,#fff,#fff4e6); border:1.5px solid rgba(74,52,35,.2); box-shadow:0 4px 12px rgba(91,65,35,.14); transition:transform .1s, box-shadow .1s; }
+  .act:active .i { transform:translateY(2px); box-shadow:0 2px 7px rgba(91,65,35,.12); }
+  .act .i .emoji { position:relative; z-index:1; display:inline-block; }
+  .act .i .dot { position:absolute; top:-6px; right:-6px; width:14px; height:14px; border-radius:50%; background:#ff4d4d; border:2.5px solid #fff; z-index:2; display:none; animation:dotPulse 1.1s infinite; }
+  .act.urgent .i .dot { display:block; }
+  @keyframes dotPulse { 0%,100%{ transform:scale(1) } 50%{ transform:scale(1.35) } }
+  #btnOyun .i { width:70px; height:70px; margin-top:-16px; font-size:30px; }
+  #btnYemek { --be:#dd7c2e; }
+  #btnYemek .i { --t2:#ff9c56; }
+  #btnSu { --be:#2f86c9; }
+  #btnSu .i { --t2:#55b0f2; }
+  #btnOyun { --be:#5aa62c; }
+  #btnOyun .i { --t2:#84d24e; }
+  #btnTuvalet { --be:#3f9752; }
+  #btnTuvalet .i { --t2:#69c17c; }
+  #btnUyku { --be:#7c53c9; }
+  #btnUyku .i { --t2:#a17ee8; }
+  .act .t { color:#3a2818; font-size:11px; font-weight:900; }
+  #playMenu { position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); z-index:22; display:flex; gap:10px; padding:8px; border-radius:22px; background:#fff8ee; border:3px solid #4a3423; box-shadow:0 10px 0 rgba(74,52,35,.12); transform:translate(-50%,14px) scale(.94); opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; }
+  #playMenu.on { opacity:1; pointer-events:auto; transform:translate(-50%,0) scale(1); }
+  .toyChoice { min-width:92px; border:2.5px solid #4a3423; border-radius:16px; padding:8px 10px 7px; background:#fff2dc; color:#3a2818; font-family:inherit; font-size:11px; font-weight:900; box-shadow:0 4px 0 #d9a866; cursor:pointer; transition:transform .1s, box-shadow .1s; }
+  .toyChoice:active { transform:translateY(4px); box-shadow:0 0 0 #d9a866; }
+  .toyChoice span { display:block; width:34px; height:30px; margin:0 auto 3px; background-repeat:no-repeat; background-color:#fff; border:2px solid rgba(74,52,35,.35); border-radius:8px; }
+  .toyIcon.ballIcon { border-radius:50%; background-image:url('top.webp'); background-size:contain; background-position:center; }
+  .toyIcon.plushIcon { border-radius:10px; background-image:url('pelus.webp'); background-size:contain; background-position:center; }
+  #toast { position:fixed; left:50%; bottom:120px; z-index:20; transform:translateX(-50%); opacity:0; pointer-events:none; border-radius:22px; padding:10px 22px; background:rgba(60,45,30,.86); color:white; font-size:15px; font-weight:800; transition:opacity .25s; }
+  .fx,.floatpt { position:fixed; z-index:20; pointer-events:none; text-shadow:0 2px 4px rgba(0,0,0,.2); animation:rise 1.35s forwards; }
+  .fx { font-size:26px; } .floatpt { color:#ff8c1a; font-size:22px; font-weight:900; }
+  @keyframes rise { 0%{opacity:0; transform:translateY(0) scale(.6)} 18%{opacity:1; transform:translateY(-12px) scale(1.1)} 100%{opacity:0; transform:translateY(-82px) scale(.95)} }
+  #night { display:none; }
+  #splash { position:fixed; inset:0; z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#fff; transition:opacity .6s; }
+  #splashLogo { width:min(64vw,340px); height:auto; margin-bottom:30px; filter:drop-shadow(0 6px 10px rgba(91,65,35,.22)); }
+  #startBtn { border:3px solid #4a3423; border-radius:40px; padding:15px 50px; background:#ff8c1a; box-shadow:0 6px 0 #d96e00; color:white; font-family:inherit; font-size:23px; font-weight:900; cursor:pointer; transition:transform .1s, box-shadow .1s; }
+  #startBtn:active { transform:translateY(6px); box-shadow:0 0 0 #d96e00; }
+  #startBtn[disabled] { opacity:.45; cursor:default; box-shadow:0 6px 0 rgba(217,110,0,.35); }
+  #loadWrap { width:min(70vw,320px); margin-top:22px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  #loadBarTrack { width:100%; height:12px; border-radius:8px; background:#f1e6d3; box-shadow:inset 0 2px 4px rgba(97,70,44,.18); overflow:hidden; }
+  #loadBarFill { height:100%; width:0%; border-radius:8px; background:linear-gradient(90deg,#ffb03a,#ff8c1a); transition:width .18s ease-out; }
+  #loadText { color:#8a6f52; font-size:13px; font-weight:800; }
+
+  #installTip { position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:45; width:min(92vw,430px);
+    transform:translate(-50%,18px); opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
+    border:1px solid rgba(90,68,52,.12); border-radius:18px; padding:12px 44px 12px 14px;
+    background:rgba(255,255,255,.96); box-shadow:0 8px 26px rgba(0,0,0,.16); color:#594838; font-size:13px; font-weight:750; line-height:1.25; }
+  #installTip.on { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+  #installTip button { position:absolute; right:8px; top:8px; width:28px; height:28px; border:2.5px solid #4a3423; border-radius:50%; background:#fff2dc; color:#3a2818; font-size:16px; font-weight:900; cursor:pointer; box-shadow:0 3px 0 #d9a866; transition:transform .1s, box-shadow .1s; }
+  #installTip button:active { transform:translateY(3px); box-shadow:0 0 0 #d9a866; }
+  @media (max-width:560px){
+    .needs.left { left:30px; }
+    .needs.right { right:30px; }
+    #dogWrap { width:min(96vw,420px); bottom:185px; }
+    .act .i { width:50px; height:50px; }
+    #btnOyun .i { width:64px; height:64px; margin-top:-14px; font-size:27px; }
+    #bubble { max-width:62vw; font-size:13px; }
+  }
+  @media (max-width:430px) {
+    #topbar { top:calc(7px + env(safe-area-inset-top)); padding:0 8px; }
+    .tag { border-radius:15px; padding:5px 13px 5px 5px; }
+    .tag .nm { font-size:16px; }
+    .tag .lv { font-size:9px; margin:1px 0 3px; }
+    .avatarRing { width:40px; height:40px; }
+    .xpTrack { width:58px; height:5px; }
+    .bank { border-radius:15px; padding:6px 12px; font-size:15px; }
+    .needs { top:calc(74px + env(safe-area-inset-top)); gap:7px; }
+    .needs.left { left:32px; }
+    .needs.right { right:32px; }
+    .need { width:66px; border-radius:13px; padding:5px 6px 4px; }
+    .nIcon { width:26px; height:26px; }
+    .need .ico { font-size:14px; }
+    .need .lbl { font-size:8px; }
+    .barTrack { height:5px; }
+    .pct { font-size:7.5px; }
+    #bubble { top:calc(64px + env(safe-area-inset-top)); max-width:68vw; padding:6px 12px; font-size:12px; }
+    #bubble:after { left:50%; right:auto; transform:translateX(-50%); }
+    #dogWrap { width:min(102vw,390px); bottom:178px; }
+    #actions { bottom:calc(8px + env(safe-area-inset-bottom)); gap:8px; padding:10px 14px 8px; }
+    #playMenu { bottom:calc(78px + env(safe-area-inset-bottom)); gap:6px; padding:7px; }
+    .toyChoice { min-width:76px; padding:7px 8px 6px; font-size:10px; }
+    .toyChoice span { width:30px; height:27px; }
+    .act .i { width:46px; height:46px; font-size:19px; }
+    #btnOyun .i { width:58px; height:58px; margin-top:-12px; font-size:24px; }
+    .act .t { font-size:9px; line-height:1.05; overflow-wrap:anywhere; }
+    #toast { bottom:84px; font-size:12px; padding:8px 14px; }
+    #splashLogo { width:min(76vw,280px); margin-bottom:22px; }
+    #startBtn { font-size:18px; padding:12px 28px; }
+    #installTip { bottom:calc(70px + env(safe-area-inset-bottom)); width:min(92vw,360px); }
+  }
+  @media (orientation:landscape) and (max-height:520px) {
+    #topbar { top:calc(6px + env(safe-area-inset-top)); padding:0 8px; }
+    .tag { border-radius:14px; padding:4px 12px 4px 4px; }
+    .tag .nm { font-size:15px; }
+    .tag .lv { font-size:9px; margin:1px 0 2px; }
+    .avatarRing { width:36px; height:36px; }
+    .xpTrack { width:50px; height:5px; }
+    .bank { border-radius:14px; padding:5px 11px; font-size:15px; }
+    #bubble { left:calc(50% + min(27vw,210px)); top:calc(54px + env(safe-area-inset-top)); max-width:min(22vw,180px); transform:none; border-radius:14px; padding:5px 12px; font-size:12px; }
+    #bubble:after { left:22px; bottom:-6px; transform:none; border-width:7px; border-bottom:0; }
+    .needs { top:calc(50px + env(safe-area-inset-top)); gap:6px; }
+    .needs.left { left:92px; }
+    .needs.right { right:92px; }
+    .need { width:62px; border-radius:12px; padding:4px 5px 4px; }
+    .nIcon { width:24px; height:24px; }
+    .need .ico { font-size:13px; }
+    .need .lbl { font-size:8px; margin-bottom:2px; }
+    .barTrack { height:5px; }
+    .pct { font-size:7.5px; margin-top:2px; }
+    #dogWrap { width:min(68vw,520px); bottom:44px; }
+    #actions { left:calc(96px + env(safe-area-inset-left)); right:calc(96px + env(safe-area-inset-right)); bottom:calc(8px + env(safe-area-inset-bottom)); gap:8px; padding:8px 14px 6px; }
+    #playMenu { bottom:calc(62px + env(safe-area-inset-bottom)); }
+    .act .i { width:44px; height:44px; font-size:18px; border-width:2px; }
+    #btnOyun .i { width:54px; height:54px; margin-top:-10px; font-size:22px; }
+    .act .t { font-size:9px; line-height:1.05; }
+    #toast { bottom:64px; font-size:12px; padding:7px 14px; }
+    #splashLogo { width:min(40vh,190px); margin-bottom:14px; }
+    #startBtn { font-size:16px; padding:9px 28px; box-shadow:0 4px 0 #d96e00,0 8px 18px rgba(217,110,0,.28); }
+    #installTip { top:48px; bottom:auto; width:min(78vw,420px); padding:8px 38px 8px 12px; font-size:11px; border-radius:14px; }
+    #installTip button { top:5px; right:6px; width:24px; height:24px; font-size:14px; }
+  }
+  @media (orientation:landscape) and (max-height:390px) {
+    .needs.left { left:112px; }
+    .needs.right { right:112px; }
+    #dogWrap { width:min(70vw,500px); bottom:42px; }
+    #bubble { top:calc(44px + env(safe-area-inset-top)); max-width:min(21vw,176px); }
+    #actions { left:calc(128px + env(safe-area-inset-left)); right:calc(128px + env(safe-area-inset-right)); padding:6px 12px 5px; }
+    #playMenu { bottom:calc(58px + env(safe-area-inset-bottom)); }
+    .act .i { width:40px; height:40px; font-size:16px; }
+    #btnOyun .i { width:48px; height:48px; margin-top:-8px; font-size:20px; }
+  }
+
+/* ============ YURUYUS MINI OYUNU (IZINLI PARK) ============ */
+#walkGame { position:fixed; inset:0; z-index:60; display:none; overflow:hidden; background:#fff; color:#3a2818; }
+#walkGame.on { display:block; }
+#wgStage { position:absolute; left:50%; top:50%; width:390px; height:844px; overflow:hidden;
+  transform:translate(-50%,-50%) scale(var(--wg-scale,1)); transform-origin:center; background:#fff; }
+#wgSky { position:absolute; inset:0; background:#fff url('park-zemin-final.png') center bottom/cover no-repeat; }
+#wgSky:after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.2) 44%,rgba(255,255,255,.05)); pointer-events:none; }
+#wgSun { position:absolute; top:6%; right:10%; width:58px; height:58px; border-radius:50%;
+  background:radial-gradient(circle,#fff8d5 0%,#ffe49d 55%,transparent 75%); opacity:.75; }
+.wgCloud { position:absolute; width:58px; height:18px; border-radius:30px; background:#fff; opacity:.9; animation:wgCloudMove linear infinite; }
+.wgCloud:before,.wgCloud:after { content:""; position:absolute; border-radius:50%; background:#fff; }
+.wgCloud:before { width:24px; height:24px; left:8px; top:-11px; }
+.wgCloud:after { width:18px; height:18px; left:30px; top:-7px; }
+#wgCloud1 { top:12%; animation-duration:24s; }
+#wgCloud2 { top:20%; transform:scale(.8); animation-duration:32s; animation-delay:-12s; }
+@keyframes wgCloudMove { from{ left:112%; } to{ left:-20%; } }
+#wgGroundStrip { position:absolute; left:0; right:0; bottom:0; height:286px; z-index:2;
+  background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.25) 34%,rgba(90,166,75,.13)); pointer-events:none; }
+#wgScene { position:absolute; inset:0; overflow:hidden; z-index:5; touch-action:none; }
+.wgObj { position:absolute; left:112%; bottom:188px; z-index:5; transform:translateX(-50%); will-change:left,transform; }
+.wgObj img { display:block; width:auto; filter:drop-shadow(0 8px 7px rgba(53,43,32,.25)); pointer-events:none; }
+.wgObj.tree { bottom:186px; }
+.wgObj.car { bottom:196px; }
+.wgObj.bush { bottom:194px; }
+.wgObj.human,.wgObj.chaser { bottom:190px; }
+.wgObj.pickup { bottom:202px; z-index:6; }
+.wgObj.cat { bottom:196px; z-index:7; }
+.wgObj.tree img { height:220px; }
+.wgObj.car img { height:84px; }
+.wgObj.bush img { height:72px; }
+.wgObj.human img,.wgObj.chaser img { height:152px; }
+.wgObj.pickup img { height:38px; }
+.wgObj.cat img { height:92px; }
+.wgObj.marked { opacity:.25; transform:translateX(-50%) scale(.94); transition:opacity .2s, transform .2s; }
+.wgObj.chaser { z-index:7; }
+#wgWalkPair,#wgFleePair { position:absolute; left:8px; bottom:164px; height:188px; z-index:8; pointer-events:none; display:none; }
+#wgFleePair { left:18px; bottom:164px; height:194px; z-index:9; transition:left .12s linear; }
+#wgWalkPair img,#wgFleePair img { height:100%; width:auto; display:block; filter:drop-shadow(0 8px 7px rgba(53,43,32,.27)); }
+#walkGame.pairMode #wgWalkPair { display:block; }
+#walkGame.pairMode #wgOwner,#walkGame.pairMode #wgLeash,#walkGame.pairMode #wgDog,#walkGame.pairMode #wgDogShadow,
+#walkGame.fleeing #wgOwner,#walkGame.fleeing #wgLeash,#walkGame.fleeing #wgDog,#walkGame.fleeing #wgDogShadow { display:none; }
+#walkGame.fleeing #wgFleePair { display:block; }
+#walkGame.fleeing .wgCloud { animation-duration:11s !important; }
+#walkGame.fleeing #wgGroundStrip:after { content:""; position:absolute; inset:0; opacity:.36;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,0) 0 28px,rgba(255,255,255,.55) 28px 70px,rgba(255,255,255,0) 70px 118px);
+  animation:wgRoadRush .32s linear infinite; }
+@keyframes wgRoadRush { from{ transform:translateX(0); } to{ transform:translateX(-118px); } }
+#wgOwner { position:absolute; left:72px; bottom:166px; height:184px; z-index:6; transform:translateX(-50%); pointer-events:none; }
+#wgOwner img { height:100%; width:auto; display:block; filter:drop-shadow(0 8px 7px rgba(53,43,32,.28)); }
+#wgLeash { position:absolute; z-index:6; height:3px; border-radius:999px; background:rgba(93,70,48,.82); box-shadow:0 1px 0 rgba(255,255,255,.42); transform-origin:left center; pointer-events:none; }
+#wgDogShadow { position:absolute; left:176px; bottom:174px; width:58px; height:12px; z-index:6; transform:translateX(-50%);
+  background:radial-gradient(ellipse,rgba(20,15,10,.38) 0%,rgba(20,15,10,0) 75%); }
+#wgDog { position:absolute; left:178px; bottom:190px; height:82px; z-index:8; transform:translateX(-50%); transition:left .18s,bottom .18s,height .18s; }
+#wgDog img { height:100%; width:auto; display:block; filter:drop-shadow(0 8px 7px rgba(53,43,32,.32)); }
+#wgDog.sniffing { height:82px; bottom:188px; }
+#wgDog.peeing { height:86px; bottom:186px; left:180px; }
+#wgDog.alert { height:84px; }
+#wgDog.chase { height:82px; left:178px; }
+#wgDogHit { position:absolute; left:48%; top:22%; width:28%; height:58%; }
+#wgHUD { position:absolute; top:calc(10px + env(safe-area-inset-top)); left:0; right:0; z-index:9;
+  display:flex; justify-content:space-between; align-items:center; padding:0 14px; }
+#wgScoreWrap { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+#wgScore { background:rgba(255,255,255,.82); border-radius:16px; padding:7px 18px; font-weight:900; color:#584434;
+  font-size:16px; box-shadow:0 4px 10px rgba(0,0,0,.15); }
+#wgBest { background:rgba(255,255,255,.6); border-radius:12px; padding:3px 13px; font-weight:800; color:#6b563f;
+  font-size:12px; }
+#wgPeeHud { display:flex; align-items:center; gap:7px; background:rgba(255,255,255,.72); border-radius:12px; padding:4px 9px; font-size:12px; font-weight:900; color:#6b563f; }
+#wgPeeHud i { display:block; width:76px; height:8px; border-radius:999px; background:#eadcca; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(74,52,35,.12); }
+#wgPeeHud b { display:block; height:100%; width:100%; border-radius:999px; background:#60b6ff; transition:width .18s linear; }
+#wgClose { width:34px; height:34px; border-radius:50%; border:2.5px solid #4a3423; background:#fff2dc; font-size:16px; font-weight:900;
+  color:#3a2818; box-shadow:0 3px 0 #d9a866; transition:transform .1s, box-shadow .1s; }
+#wgClose:active { transform:translateY(3px); box-shadow:0 0 0 #d9a866; }
+#wgPrompt { position:absolute; left:50%; top:calc(70px + env(safe-area-inset-top)); z-index:10; width:min(78vw,360px);
+  transform:translate(-50%,-12px) scale(.96); opacity:0; pointer-events:none; transition:opacity .16s, transform .16s;
+  border:2.5px solid #4a3423; border-radius:18px; background:rgba(255,248,238,.95); box-shadow:0 8px 0 rgba(74,52,35,.12),0 12px 24px rgba(53,43,32,.18); padding:10px 12px; text-align:center; }
+#wgPrompt.on { opacity:1; transform:translate(-50%,0) scale(1); }
+#wgPrompt.danger { background:rgba(255,239,232,.96); }
+#wgPromptText { color:#3a2818; font-size:15px; font-weight:900; line-height:1.2; min-height:18px; }
+#wgPromptMeter { height:7px; margin-top:8px; border-radius:999px; background:#eadcca; overflow:hidden; }
+#wgPromptFill { display:block; width:0%; height:100%; border-radius:999px; background:#69c17c; transition:width .08s linear; }
+#wgPrompt.danger #wgPromptFill { background:#ff775c; }
+#wgControls { position:absolute; left:0; right:0; bottom:calc(22px + env(safe-area-inset-bottom)); z-index:12;
+  display:flex; justify-content:center; gap:12px; padding:0 14px; pointer-events:none; }
+#wgControls button { min-width:112px; height:62px; border:3px solid #4a3423; border-radius:20px; font-family:inherit; font-size:17px; font-weight:900;
+  color:#3a2818; box-shadow:0 6px 0 rgba(74,52,35,.2); pointer-events:auto; touch-action:manipulation; transition:transform .1s, box-shadow .1s, opacity .15s; }
+#wgControls button:active { transform:translateY(6px); box-shadow:0 0 0 rgba(74,52,35,.2); }
+#wgPeeBtn { display:none; background:#fff2dc; }
+#wgCancelBtn { background:#ff775c; color:#fff; }
+#wgRunBtn { display:none; min-width:148px; background:#ff8c1a; color:#fff; }
+#wgControls.chase #wgPeeBtn,#wgControls.chase #wgCancelBtn { display:none; }
+#wgControls.chase #wgRunBtn { display:block; animation:wgRunPulse .42s infinite alternate; }
+#wgControls.cat #wgPeeBtn,#wgControls.cat #wgCancelBtn { display:none; }
+#wgControls.cat #wgRunBtn { display:block; animation:wgRunPulse .32s infinite alternate; background:#ff5d5d; }
+#wgControls.danger #wgCancelBtn { animation:wgRunPulse .42s infinite alternate; }
+#wgControls.idle { opacity:0; pointer-events:none; }
+#wgControls.idle button { pointer-events:none; }
+@keyframes wgRunPulse { from{ transform:translateY(0) scale(1); } to{ transform:translateY(-3px) scale(1.04); } }
+#wgEndCard { position:absolute; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(40,30,20,.4); }
+#wgEndCard.on { display:flex; }
+#wgEndCard .card { background:#fff; border-radius:24px; padding:26px 28px; text-align:center; max-width:80vw;
+  box-shadow:0 20px 40px rgba(0,0,0,.32); }
+#wgEndBadge { display:none; font-size:13px; font-weight:900; color:#ff8c1a; margin-bottom:6px; }
+#wgEndCard h2 { color:#584434; font-size:22px; margin-bottom:6px; }
+#wgEndCard p { color:#6b563f; font-size:14px; margin-bottom:16px; }
+#wgEndCard button { border:3px solid #4a3423; border-radius:30px; padding:11px 28px; background:#ff8c1a;
+  color:#fff; font-family:inherit; font-weight:900; font-size:15px; box-shadow:0 5px 0 #d96e00; cursor:pointer; transition:transform .1s, box-shadow .1s; }
+#wgEndCard button:active { transform:translateY(5px); box-shadow:0 0 0 #d96e00; }
+.wgFx { position:absolute; z-index:18; pointer-events:none; font-weight:900; color:#584434; font-size:14px;
+  text-shadow:0 2px 4px rgba(0,0,0,.25); animation:rise 1.1s forwards; }
+.wgFx.good { color:#3f9752; font-size:16px; }
+.wgFx.warn { color:#ff775c; font-size:18px; }
+.wgFx.panic { font-size:24px; animation:rise .9s forwards; }
+#walkGame.shake { animation:wgShake .32s; }
+@keyframes wgShake {
+  10%,90%{ transform:translateX(-1px); } 20%,80%{ transform:translateX(2px); }
+  30%,50%,70%{ transform:translateX(-4px); } 40%,60%{ transform:translateX(4px); }
+}
+</style>
+</head>
+<body>
+<div id="scene">
+  <div id="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div id="floorGlow"></div>
+  <div class="prop bowl" id="food"></div><div class="prop bowl" id="water"></div><div class="prop" id="ball"><img id="toyImg" alt=""></div><div class="prop" id="tree">🌳</div>
+  <div id="dogShadow"></div>
+  <div id="dogWrap"><canvas id="dogCanvas" width="960" height="760"></canvas><div id="petHit"></div></div>
+</div>
+<div id="night"></div>
+<div id="videoBank"></div>
+
+<div id="splash">
+  <img id="splashLogo" src="atlas-logo.png" alt="Atlas">
+  <button id="startBtn" disabled>▶ Oyuna Başla</button>
+  <div id="loadWrap">
+    <div id="loadBarTrack"><div id="loadBarFill"></div></div>
+    <div id="loadText">Yükleniyor… %0</div>
+  </div>
+</div>
+
+<div id="installTip"><button id="installClose" aria-label="Kapat">×</button><span id="installText"></span></div>
+
+<div id="topbar">
+  <div class="tag">
+    <div class="avatarRing" id="avatarRing"><img class="avatarImg" src="atlas_sprite_8_portre.png" alt="Atlas"></div>
+    <div class="tagInfo">
+      <div class="nm">ATLAS</div>
+      <div class="lv" id="bondLv">Bağ Sv. 1</div>
+      <div class="xpTrack"><div class="xpFill" id="xpFill"></div></div>
+    </div>
+  </div>
+  <div class="bank">🐾 <span id="paws">0</span></div>
+</div>
+<div id="bubble">Merhaba!</div>
+<div class="needs left">
+  <div class="need" id="n-yemek" data-k="yemek"><div class="nIcon"><span class="ico">🍖</span></div><div class="lbl">Yemek</div><div class="barTrack"><div class="barFill"></div></div><div class="pct"></div></div>
+  <div class="need" id="n-su" data-k="su"><div class="nIcon"><span class="ico">💧</span></div><div class="lbl">Su</div><div class="barTrack"><div class="barFill"></div></div><div class="pct"></div></div>
+  <div class="need" id="n-enerji" data-k="enerji"><div class="nIcon"><span class="ico">⚡</span></div><div class="lbl">Enerji</div><div class="barTrack"><div class="barFill"></div></div><div class="pct"></div></div>
+</div>
+<div class="needs right">
+  <div class="need" id="n-oyun" data-k="oyun"><div class="nIcon"><span class="ico">🎾</span></div><div class="lbl">Oyun</div><div class="barTrack"><div class="barFill"></div></div><div class="pct"></div></div>
+  <div class="need" id="n-tuvalet" data-k="tuvalet"><div class="nIcon"><span class="ico">💦</span></div><div class="lbl">Çiş</div><div class="barTrack"><div class="barFill"></div></div><div class="pct"></div></div>
+  <div class="need" id="n-sevgi" data-k="sevgi"><div class="nIcon"><span class="ico">💖</span></div><div class="lbl">Sevgi</div><div class="barTrack"><div class="barFill"></div></div><div class="pct"></div></div>
+</div>
+<div id="actions">
+  <button class="act" id="btnYemek"><span class="i"><span class="emoji">🍖</span><i class="dot"></i></span><span class="t">Besle</span></button>
+  <button class="act" id="btnSu"><span class="i"><span class="emoji">💧</span><i class="dot"></i></span><span class="t">Su Ver</span></button>
+  <button class="act" id="btnOyun"><span class="i"><span class="emoji">🎮</span><i class="dot"></i></span><span class="t">Oyun Oyna</span></button>
+  <button class="act" id="btnTuvalet"><span class="i"><span class="emoji">🌳</span><i class="dot"></i></span><span class="t">Yürüyüş</span></button>
+  <button class="act" id="btnUyku"><span class="i"><span class="emoji">💤</span><i class="dot"></i></span><span class="t">Uyu</span></button>
+</div>
+<div id="playMenu" aria-hidden="true">
+  <button class="toyChoice" data-toy="ball" data-side="left"><span class="toyIcon ballIcon"></span>Top Sol</button>
+  <button class="toyChoice" data-toy="ball" data-side="right"><span class="toyIcon ballIcon"></span>Top Sağ</button>
+  <button class="toyChoice" data-toy="plush"><span class="toyIcon plushIcon"></span>Peluşu At</button>
+</div>
+<div id="toast"></div>
+
+<div id="walkGame" aria-hidden="true">
+  <div id="wgStage">
+  <div id="wgSky"></div>
+  <div id="wgSun"></div>
+  <div class="wgCloud" id="wgCloud1"></div>
+  <div class="wgCloud" id="wgCloud2"></div>
+  <div id="wgGroundStrip"></div>
+  <div id="wgScene"></div>
+  <div id="wgWalkPair"><img id="wgWalkPairImg" src="sprites/walk_pair_v3_walk1.png" alt=""></div>
+  <div id="wgFleePair"><img id="wgFleePairImg" src="sprites/walk_pair_cat_run1_v1.png" alt=""></div>
+  <div id="wgOwner"><img id="wgOwnerImg" src="sahip/sahip_walk1.png" alt=""></div>
+  <div id="wgLeash"></div>
+  <div id="wgDogShadow"></div>
+  <div id="wgDog"><img id="wgDogImg" src="yuruyus-yurume1.png" alt=""><div id="wgDogHit"></div></div>
+  <div id="wgPrompt">
+    <div id="wgPromptText"></div>
+    <div id="wgPromptMeter"><span id="wgPromptFill"></span></div>
+  </div>
+  <div id="wgHUD">
+    <div id="wgScoreWrap">
+      <div id="wgScore">0 sn</div>
+      <div id="wgBest">En iyi: 0 sn</div>
+      <div id="wgPeeHud"><span>Çiş</span><i><b id="wgPeeFill"></b></i></div>
+    </div>
+    <button id="wgClose" aria-label="Kapat">×</button>
+  </div>
+  <div id="wgControls" class="idle">
+    <button id="wgCancelBtn" type="button">İzin verme</button>
+    <button id="wgPeeBtn" type="button">Bırak</button>
+    <button id="wgRunBtn" type="button">Koş!</button>
+  </div>
+  <div id="wgEndCard">
+    <div class="card">
+      <div id="wgEndBadge">🏆 Yeni rekor!</div>
+      <h2 id="wgEndTitle">Yürüyüş bitti!</h2>
+      <p id="wgEndText"></p>
+      <button id="wgEndBtn">Tamam</button>
+    </div>
+  </div>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const VIDEO_FILES = {
+  idle:'normal duruş.mp4',
+  play:'oyun isteme.mp4',
+  drink:'su-icme.mp4',
+  paw:'pati hareketi.mp4',
+  eat:'mama-yeme.mp4',
+  pet:'sevme.mp4',
+  run:'kosma.mp4',
+  sleep:'uyuma.mp4',
+  hungry:'acikti-bekleme.mp4',
+  thirsty:'susama.mp4',
+  tired:'esneme.mp4',
+  toilet:'tuvalet-arama.mp4',
+  toyplay:'pelus-oynama2.mp4'
+};
+const VIDEO_PRELOAD_ORDER = ['pet','paw','eat','drink','run','play','sleep','hungry','thirsty','tired','toilet','toyplay'];
+const SFX_FILE = 'atlas_sfx_pack.mp3';
+const SFX = {
+  paw:{src:'sesler/pati hareketi yaparken sesi.mp3',duration:1.15,volume:.28},
+  petTap:{src:SFX_FILE,start:.15,duration:.45,volume:.22},
+  bark:{src:SFX_FILE,start:1.55,duration:.85,volume:.42},
+  hungryBark:{src:'sesler/atlas-tek-hav.mp3',duration:.34,volume:.55},
+  yawn:{src:'atlas-esneme.mp3',duration:1.65,volume:.45},
+  thirst:{src:'susama-sesi.mp3',duration:2.75,volume:.28},
+  reward:{src:SFX_FILE,start:6.25,duration:1.2,volume:.42},
+  sleep:{src:SFX_FILE,start:8.05,duration:1.35,volume:.34},
+  eat:{src:'sesler/magnific_kopek-mama-yeme-sesi_nT65AzhYQD.mp3',volume:.48},
+  drink:{src:'sesler/magnific_kopek-su-icme-sesi_mCpPIq8hJQ.mp3',volume:.46},
+  run:{src:'sesler/magnific_poddle-kopek-kosma-sesi-p_rlQ0kn5xtc.mp3',volume:.14},
+  toilet:{src:'sesler/magnific_poddle-kopek-cis-yapma-se_62wC2poiJO.mp3',volume:.08}
+};
+const videos = {};
+const bank = $('videoBank');
+for (const [key, src] of Object.entries(VIDEO_FILES)) {
+  const v = document.createElement('video');
+  v.dataset.src = src;
+  v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none';
+  bank.appendChild(v); videos[key] = v;
+}
+// --- Tam on-yukleme: oyun baslamadan once TUM video+ses dosyalari indirilir, ---
+// --- boylece oynanis sirasinda hicbir klip icin ag/tampon beklemesi olmaz (donma/kasma olmaz). ---
+const loadFill = $('loadBarFill'), loadText = $('loadText'), startBtnEl = $('startBtn');
+const AUDIO_SRCS = [...new Set(Object.values(SFX).map(c => c.src))];
+const ASSET_LIST = [
+  ...Object.entries(VIDEO_FILES).map(([key,src]) => ({type:'video', key, src})),
+  ...AUDIO_SRCS.map(src => ({type:'audio', src}))
+];
+const audioBlobUrls = {};
+function buildSfxPools(){
+  sfxPools = Object.fromEntries(Object.entries(SFX).map(([name,cue]) => [name, {
+    index:0,
+    items:Array.from({length:2}, () => {
+      const a = new Audio(audioBlobUrls[cue.src] || cue.src);
+      a.preload = 'auto';
+      a.playsInline = true;
+      return a;
+    })
+  }]));
+}
+async function preloadAll(){
+  const progressMap = new Map();
+  function recompute(){
+    let loaded=0, total=0;
+    for (const p of progressMap.values()){ loaded+=p.loaded; total+=p.total; }
+    const pct = total ? Math.min(100, Math.round(loaded/total*100)) : 0;
+    if (loadFill) loadFill.style.width = pct+'%';
+    if (loadText) loadText.textContent = 'Yükleniyor… %'+pct;
+    return pct;
+  }
+  let idx = 0;
+  const CONCURRENCY = 4;
+  async function worker(){
+    while (idx < ASSET_LIST.length){
+      const item = ASSET_LIST[idx++];
+      const estTotal = item.type === 'video' ? 3200000 : 60000;
+      progressMap.set(item.src+'|'+item.type, {loaded:0, total:estTotal});
+      try {
+        const res = await fetch(encodeURI(item.src));
+        if (!res.ok) throw new Error('HTTP '+res.status);
+        const len = parseInt(res.headers.get('content-length')||'0',10) || estTotal;
+        progressMap.get(item.src+'|'+item.type).total = len;
+        const reader = res.body.getReader();
+        const chunks = []; let received = 0;
+        for(;;){
+          const {done, value} = await reader.read();
+          if (done) break;
+          chunks.push(value); received += value.length;
+          progressMap.get(item.src+'|'+item.type).loaded = received;
+          recompute();
+        }
+        const mime = item.type === 'video' ? 'video/mp4' : 'audio/mpeg';
+        const blob = new Blob(chunks, {type:mime});
+        if (blob.size === 0) throw new Error('bos dosya alindi');
+        const url = URL.createObjectURL(blob);
+        if (item.type === 'video'){
+          const v = videos[item.key];
+          await new Promise(res2 => {
+            let done = false;
+            const finish = () => { if (done) return; done = true; v.removeEventListener('loadeddata', finish); resolve_(); };
+            function resolve_(){ res2(); }
+            v.addEventListener('loadeddata', finish, {once:true});
+            v.preload = 'auto';
+            v.src = url;
+            v.load();
+            // guvenlik agi: bazi taraytcilarda olay kacabilir, sonsuza dek beklemeyelim
+            setTimeout(finish, 4000);
+          });
+        } else {
+          audioBlobUrls[item.src] = url;
+        }
+      } catch(e){
+        // ag/format hatasinda dogrudan orijinal dosya yoluna dus (eski calisan yontem), ilerlemeyi yine de tamamla say
+        const p = progressMap.get(item.src+'|'+item.type);
+        if (p) p.loaded = p.total;
+        if (item.type === 'video'){
+          const v = videos[item.key];
+          v.preload = 'auto';
+          v.src = item.src;
+          v.load();
+        }
+        recompute();
+      }
+    }
+  }
+  await Promise.all(Array.from({length:CONCURRENCY}, worker));
+  buildSfxPools();
+  recompute();
+  if (startBtnEl){
+    startBtnEl.disabled = false;
+    if (loadText) loadText.textContent = 'Hazır!';
+  }
+}
+
+const cvs = $('dogCanvas'), ctx = cvs.getContext('2d', { alpha:true });
+const petHit = $('petHit');
+const toyImg = $('toyImg');
+const work = document.createElement('canvas'), wctx = work.getContext('2d', { alpha:true, willReadFrequently:true });
+work.width = cvs.width; work.height = cvs.height;
+let clip = 'idle', facing = 1, started = false;
+let sfxReady=false;
+let sfxPools = {};
+let hungryBarkTimer = null;
+let hungryLastTime = 0;
+let yawnTimer = null;
+let yawnLastTime = 0;
+let thirstTimer = null;
+let thirstLastTime = 0;
+
+async function unlockSfx(){
+  if (sfxReady) return;
+  const allPlayers = Object.values(sfxPools).flatMap(pool => pool.items);
+  await Promise.all(allPlayers.map(async a => {
+    try {
+      a.volume = 0;
+      await a.play();
+      a.pause();
+      a.currentTime = 0;
+    } catch(e) {}
+  }));
+  sfxReady = true;
+}
+function playSfx(name){
+  if (!sfxReady || !SFX[name]) return;
+  const cue = SFX[name];
+  const pool = sfxPools[name];
+  const a = pool.items[pool.index++ % pool.items.length];
+  a.pause();
+  a.currentTime = cue.start || 0;
+  a.volume = cue.volume;
+  a.play().catch(()=>{});
+  clearTimeout(a._stopTimer);
+  if (cue.duration) {
+    a._stopTimer = setTimeout(() => {
+      a.pause();
+      a.currentTime = 0;
+    }, cue.duration * 1000);
+  }
+}
+
+function scheduleHungryBark(delay=110){
+  clearTimeout(hungryBarkTimer);
+  hungryBarkTimer = setTimeout(() => {
+    if (clip === 'hungry') playSfx('hungryBark');
+  }, delay);
+}
+
+function monitorHungryBarkLoop(){
+  if (clip !== 'hungry' || !started) {
+    hungryLastTime = 0;
+    return;
+  }
+  const v = videos.hungry;
+  if (!v || v.paused || !Number.isFinite(v.currentTime)) return;
+  const ct = v.currentTime || 0;
+  if (hungryLastTime > .8 && ct < .22) scheduleHungryBark(80);
+  hungryLastTime = ct;
+}
+
+function scheduleYawn(delay=60){
+  clearTimeout(yawnTimer);
+  yawnTimer = setTimeout(() => {
+    if (clip === 'tired') playSfx('yawn');
+  }, delay);
+}
+
+function monitorYawnLoop(){
+  if (clip !== 'tired' || !started) {
+    yawnLastTime = 0;
+    return;
+  }
+  const v = videos.tired;
+  if (!v || v.paused || !Number.isFinite(v.currentTime)) return;
+  const ct = v.currentTime || 0;
+  if (yawnLastTime > .8 && ct < .22) scheduleYawn(60);
+  yawnLastTime = ct;
+}
+
+function scheduleThirst(delay=80){
+  clearTimeout(thirstTimer);
+  thirstTimer = setTimeout(() => {
+    if (clip === 'thirsty') playSfx('thirst');
+  }, delay);
+}
+
+function monitorThirstLoop(){
+  if (clip !== 'thirsty' || !started) {
+    thirstLastTime = 0;
+    return;
+  }
+  const v = videos.thirsty;
+  if (!v || v.paused || !Number.isFinite(v.currentTime)) return;
+  const ct = v.currentTime || 0;
+  if (thirstLastTime > .8 && ct < .22) scheduleThirst(80);
+  thirstLastTime = ct;
+}
+
+function setClip(next, face) {
+  if (face) facing = face;
+  if (clip === next) return;
+  clearTimeout(hungryBarkTimer);
+  clearTimeout(yawnTimer);
+  clearTimeout(thirstTimer);
+  const prev = videos[clip];
+  if (prev) prev.pause();
+  clip = next;
+  const v = videos[clip];
+  if (v) {
+    const playCurrent = () => { if (clip === next) v.play().catch(()=>{}); };
+    try { if (v.readyState >= 2) v.currentTime = 0; } catch(e) {}
+    if (started) {
+      if (v.readyState >= 2) playCurrent();
+      else v.addEventListener('canplay', playCurrent, {once:true});
+      if (next === 'paw') playSfx('paw');
+      if (next === 'hungry') { hungryLastTime = 0; scheduleHungryBark(110); }
+      if (next === 'tired') { yawnLastTime = 0; scheduleYawn(60); }
+      if (next === 'thirsty') { thirstLastTime = 0; scheduleThirst(80); }
+    }
+  }
+}
+function stopAllVideos() {
+  clearTimeout(hungryBarkTimer);
+  clearTimeout(yawnTimer);
+  clearTimeout(thirstTimer);
+  hungryLastTime = 0;
+  yawnLastTime = 0;
+  thirstLastTime = 0;
+  Object.values(videos).forEach(v => {
+    v.pause();
+    v.currentTime = 0;
+  });
+}
+function softCleanStudioWhite(img) {
+  const d = img.data;
+  for (let i=0; i<d.length; i+=4) {
+    const r=d[i], g=d[i+1], b=d[i+2];
+    const max=Math.max(r,g,b), min=Math.min(r,g,b);
+    const spread=max-min;
+    const brightness=(r+g+b)/3;
+    if (brightness < 188 || spread > 56) continue;
+
+    const neutral = 1 - Math.min(1, spread / 56);
+    const lightKey = Math.min(1, Math.max(0, (brightness - 188) / 62));
+    const whiteKey = Math.min(1, Math.max(0, (brightness - 212) / 30));
+    const key = neutral * lightKey;
+    const shadowKeep = Math.min(1, Math.max(0, (236 - brightness) / 48));
+    const edgeFade = Math.max(0, neutral * whiteKey - shadowKeep * .24);
+    const clean = Math.min(1, key * .5);
+
+    d[i] = r + (255-r) * clean;
+    d[i+1] = g + (255-g) * clean;
+    d[i+2] = b + (255-b) * clean;
+    d[i+3] = d[i+3] * (1 - edgeFade * .96);
+  }
+  return img;
+}
+function drawDog(targetCtx, targetCanvas) {
+  const v = videos[clip] || videos.idle;
+  targetCtx.clearRect(0,0,targetCanvas.width,targetCanvas.height);
+  if (!v.videoWidth) return;
+  wctx.clearRect(0,0,work.width,work.height);
+  const scale = Math.min(work.width / v.videoWidth, work.height / v.videoHeight);
+  const dw = Math.round(v.videoWidth * scale);
+  const dh = Math.round(v.videoHeight * scale);
+  const dx = (work.width - dw)/2, dy = work.height - dh + 10;
+  wctx.save();
+  if (facing < 0) { wctx.translate(work.width,0); wctx.scale(-1,1); wctx.drawImage(v, work.width-dx-dw, dy, dw, dh); }
+  else wctx.drawImage(v, dx, dy, dw, dh);
+  wctx.restore();
+  try {
+    const img = wctx.getImageData(0,0,work.width,work.height);
+    wctx.putImageData(softCleanStudioWhite(img),0,0);
+  } catch(e) {}
+  targetCtx.drawImage(work,0,0,targetCanvas.width,targetCanvas.height);
+}
+
+const DEFAULT_NEEDS = { yemek:78, su:74, enerji:82, oyun:55, tuvalet:38, sevgi:62 };
+const DECAY = { yemek:.32, su:.42, enerji:.22, oyun:.5, tuvalet:-.24, sevgi:.3 };
+const SAVE_KEY = 'atlas-oyunu-save-v1';
+const needs = Object.assign({}, DEFAULT_NEEDS);
+let paws=0, bondXP=0, bondLevel=1, mood='mutlu', action=null, sleeping=false;
+
+// ---- Kalicilik: ihtiyaclar/pati/bag seviyesi kapatilip acilsa bile korunur. ----
+// Uzakta gecen sure kadar ihtiyaclar da geriye dogru azaltilir (gercekci "seni ozledim" hissi).
+function loadSave(){
+  let raw;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch(e) { return null; }
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || !data.needs) return null;
+    return data;
+  } catch(e) { return null; }
+}
+function applySave(data){
+  for (const k in DEFAULT_NEEDS){
+    const v = data.needs[k];
+    needs[k] = (typeof v === 'number' && isFinite(v)) ? v : DEFAULT_NEEDS[k];
+  }
+  paws = (typeof data.paws === 'number' && isFinite(data.paws)) ? data.paws : 0;
+  bondXP = (typeof data.bondXP === 'number' && isFinite(data.bondXP)) ? data.bondXP : 0;
+  bondLevel = (typeof data.bondLevel === 'number' && isFinite(data.bondLevel) && data.bondLevel >= 1) ? data.bondLevel : 1;
+  const savedAt = (typeof data.ts === 'number' && isFinite(data.ts)) ? data.ts : Date.now();
+  const awaySec = Math.max(0, (Date.now() - savedAt) / 1000);
+  const cappedSec = Math.min(awaySec, 24*3600); // 1 gunden fazlasi zaten hepsini 0'a indirir, sinirlamaya gerek yok ama guvenlik icin
+  for (const k in needs) needs[k] = Math.max(0, Math.min(100, needs[k] - DECAY[k]*cappedSec));
+  return awaySec;
+}
+function saveState(){
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ needs, paws, bondXP, bondLevel, ts: Date.now() }));
+  } catch(e) { /* localStorage yoksa (gizli sekme vb.) sessizce yoksay */ }
+}
+let welcomeBackMsg = null;
+(function initSave(){
+  const data = loadSave();
+  if (!data) return;
+  const awaySec = applySave(data);
+  if (awaySec > 60*30) {
+    const h = Math.floor(awaySec/3600);
+    welcomeBackMsg = h >= 1 ? `Atlas seni ${h} saattir bekliyordu!` : 'Atlas seni özledi!';
+  }
+})();
+addEventListener('visibilitychange', () => { if (document.hidden) saveState(); });
+addEventListener('pagehide', saveState);
+setInterval(saveState, 8000);
+let dogX=0, targetX=0, movingCb=null, t=0, actionTimer=0;
+const dogWrap=$('dogWrap'), shadow=$('dogShadow'), bubble=$('bubble'), toastEl=$('toast');
+const playMenu=$('playMenu'), ballEl=$('ball');
+const installTip=$('installTip'), installText=$('installText'), installClose=$('installClose');
+let installPromptEvent=null;
+const URGENT_BTN = { yemek:'btnYemek', su:'btnSu', oyun:'btnOyun', tuvalet:'btnTuvalet', enerji:'btnUyku' };
+const lastNeedVal = {};
+function updateHUD(){
+  for (const k in needs){
+    const el=$('n-'+k), v=Math.round(needs[k]);
+    el.querySelector('.barFill').style.width = v+'%';
+    el.querySelector('.pct').textContent = v+'%';
+    el.classList.toggle('low', k === 'tuvalet' ? v>72 : v<28);
+    if (lastNeedVal[k]!==undefined && Math.abs(lastNeedVal[k]-v) >= 8){
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+      setTimeout(()=>el.classList.remove('bump'), 260);
+    }
+    lastNeedVal[k]=v;
+    const btnId = URGENT_BTN[k];
+    if (btnId){ const btn=$(btnId); if (btn) btn.classList.toggle('urgent', k === 'tuvalet' ? v>72 : v<28); }
+  }
+  $('paws').textContent=paws; $('bondLv').textContent='Bağ Sv. '+bondLevel;
+  const xpPct = Math.round(Math.min(100, (bondXP/(bondLevel*100))*100));
+  $('xpFill').style.width = xpPct+'%';
+  $('avatarRing').style.setProperty('--xp', xpPct);
+}
+let toastTimer;
+function toast(m){ toastEl.textContent=m; toastEl.style.opacity=1; clearTimeout(toastTimer); toastTimer=setTimeout(()=>toastEl.style.opacity=0,2200); }
+function fx(ch,x,y,cls='fx'){ const d=document.createElement('div'); d.className=cls; d.textContent=ch; d.style.left=x+'px'; d.style.top=y+'px'; document.body.appendChild(d); setTimeout(()=>d.remove(),1400); }
+function earnPaws(n,x=innerWidth/2-30,y=innerHeight*.4){ paws+=n; bondXP+=n; playSfx('reward'); if(bondXP>=bondLevel*100){bondXP=0; bondLevel++; toast('Bağ seviyesi arttı! Sv.'+bondLevel);} fx('+'+n+' 🐾',x,y,'floatpt'); saveState(); }
+function dogScreenPos(){ const r=dogWrap.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height*.25}; }
+const TEXT = {
+  mutlu:['Bugün harika!','Seni görünce çok mutlu oldum!','Hav hav!'],
+  oyunIstiyor:['Hadi oynayalım!','Topu at!','Zıplamaya hazırım!'],
+  acikti:['Karnım acıktı...','Mama kokusu mu aldım?'],
+  susadi:['Biraz su lütfen?','Dilim kurudu...'],
+  yorgun:['Uykum var...','Biraz dinlenmeliyim.'],
+  tuvaleti:['Yürüyüşe çıkalım mı?','Dışarı çıkmam lazım!'],
+  ilgiIstiyor:['Beni biraz sever misin?','Buradayım!'],
+  uyuyor:['Zzz...'], ye:['Nam nam nam!'], ic:['Su çok iyi geldi!'], top:['Topu kaptım!'], pelus:['Peluşu bana at!','Onu yakalayacağım!'], yuruyus:['Ohh, rahatladım!'], sevil:['Bu çok güzel...']
+};
+let lastBubble='';
+function setBubble(k){ if(k===lastBubble) return; lastBubble=k; const a=TEXT[k]||TEXT.mutlu; bubble.textContent=a[Math.floor(Math.random()*a.length)]; }
+function placeBubble(){
+  const portraitMobile = innerWidth <= 560 && innerHeight > innerWidth;
+  if (!portraitMobile) {
+    bubble.style.left = '';
+    bubble.style.right = '';
+    bubble.style.top = '';
+    bubble.style.transform = '';
+    return;
+  }
+  const r = dogWrap.getBoundingClientRect();
+  const b = bubble.getBoundingClientRect();
+  const topLimit = 76 + (window.visualViewport ? Math.max(0, window.visualViewport.offsetTop) : 0);
+  const top = Math.max(topLimit, r.top + r.height*.18 - b.height);
+  bubble.style.left = '50%';
+  bubble.style.right = 'auto';
+  bubble.style.top = `${top}px`;
+  bubble.style.transform = 'translateX(-50%)';
+}
+function pickMood(){
+  if (sleeping) return 'uyuyor';
+  const map={yemek:'acikti',su:'susadi',enerji:'yorgun',oyun:'oyunIstiyor',tuvalet:'tuvaleti',sevgi:'ilgiIstiyor'};
+  let worst=null, wv=42; for(const k in needs) if(needs[k]<wv){wv=needs[k]; worst=k;}
+  return worst ? map[worst] : 'mutlu';
+}
+function hasUrgentNeed(){
+  return Object.values(needs).some(v => v < 42);
+}
+function applyMoodVisual(){
+  const m = action || (petting ? 'sevil' : mood);
+  if (m==='mutlu') setClip('idle');
+  else if (m==='oyunIstiyor') setClip('play');       // oyun isteme.mp4 - once hic tetiklenmiyordu
+  else if (m==='acikti') setClip('hungry');
+  else if (m==='susadi') setClip('thirsty');
+  else if (m==='yorgun') setClip('tired');
+  else if (m==='sevil') setClip('pet');
+  else if (m==='tuvaleti') setClip('toilet');
+  else if (m==='ilgiIstiyor') setClip('paw');
+  else if (m==='uyuyor') setClip('sleep');
+  else if (m==='ye') setClip('eat');
+  else if (m==='ic') setClip('drink');
+  else if (m==='top') setClip('play');
+  else if (m==='topSevinc') setClip(toyKind==='plush' ? 'toyplay' : 'play');
+  else if (m==='yuruyus') setClip('idle',1);
+  else if (m==='kosuyor') setClip('run');
+  else if (m==='topKovala') setClip(toyKind==='plush' ? 'play' : 'run');  // pelus beklerken kosu klibi girmesin
+}
+function moveTo(x,cb){ targetX=x; movingCb=cb||null; }
+function updateMove(dt){
+  const dx=targetX-dogX;
+  if(Math.abs(dx)>.6){ const dir=dx>0?1:-1; facing=dir; dogX += dir*Math.min(Math.abs(dx),(action==='topKovala'?34:22)*dt); setClip('run',dir); return true; }
+  if(movingCb){ const f=movingCb; movingCb=null; f(); }
+  return false;
+}
+function startEat(){ if(action||sleeping)return; setPlayMenu(false); action='git'; $('food').classList.add('on'); moveTo(26,()=>{action='ye'; actionTimer=3.2; setBubble('ye'); playSfx('eat');}); }
+function startDrink(){ if(action||sleeping)return; setPlayMenu(false); action='git'; $('water').classList.add('on'); moveTo(-26,()=>{action='ic'; actionTimer=2.6; setBubble('ic'); playSfx('drink');}); }
+let ballX=0, ballY=0, ballVX=0, ballVY=0, toyThrowT=0, toyKind='ball', toySide='right', toyStart=null, toyTarget=null;
+const TOYS = {
+  ball:{icon:'🎾', label:'Top'},
+  plush:{icon:'🧸', label:'Peluş'}
+};
+function setPlayMenu(open){
+  playMenu.classList.toggle('on', open);
+  playMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
+}
+function togglePlayMenu(){
+  if(action||sleeping) return;
+  setPlayMenu(!playMenu.classList.contains('on'));
+}
+function throwToy(kind='ball', side='right'){
+  if(action||sleeping)return;
+  setPlayMenu(false);
+  toyKind=kind;
+  toySide=side;
+  const toy = TOYS[toyKind] || TOYS.ball;
+  const btn = $('btnOyun').getBoundingClientRect();
+  const dog = dogWrap.getBoundingClientRect();
+  toyStart = {x:btn.left+btn.width/2, y:btn.top+btn.height*.35};
+  if (toyKind === 'plush'){
+    // Pelus: dogrudan merkeze atis, kopek yerinden oynamadan yakalasin, kosu klibi araya girmesin.
+    const jitter = (Math.random()-.5)*3;
+    const targetX = innerWidth*.5 + jitter*innerWidth/100;
+    toyTarget = {x:Math.max(56, Math.min(innerWidth-56, targetX)), y:dog.top+dog.height*(.6+Math.random()*.08)};
+    ballX=jitter*.3; ballY=42; ballVX=jitter*.15; ballVY=-20;
+  } else {
+    playSfx('run');
+    // Top: eglenceli sol/sag secimi geri geldi - kopek kosarak kovalar.
+    const dir = toySide === 'left' ? -1 : 1;
+    const targetX = dir < 0 ? innerWidth*.22 : innerWidth*.78;
+    toyTarget = {x:Math.max(56, Math.min(innerWidth-56, targetX)), y:dog.top+dog.height*(.62+Math.random()*.08)};
+    ballX=dir*(24+Math.random()*10); ballY=42; ballVX=dir*(8+Math.random()*8); ballVY=-18;
+  }
+  action='topKovala'; actionTimer=12; toyThrowT=0;
+  ballEl.textContent='';
+  ballEl.className='prop toy-'+toyKind;
+  ballEl.appendChild(toyImg);
+  toyImg.src = toyKind === 'plush' ? 'pelus.webp' : 'top.webp';
+  toyImg.alt = toy.label;
+  ballEl.classList.add('on');
+  ballEl.style.left=toyStart.x+'px';
+  ballEl.style.top=toyStart.y+'px';
+  ballEl.style.bottom='auto';
+  ballEl.style.transform='translate(-50%,-50%) rotate(-24deg) scale(.85)';
+  setBubble(kind==='plush' ? 'pelus' : 'oyunIstiyor');
+}
+function startWalk(){ if(action||sleeping)return; setPlayMenu(false); action='git'; $('tree').classList.add('on'); moveTo(30,()=>{playSfx('toilet'); action='yuruyus'; actionTimer=2.4; setBubble('yuruyus');}); }
+function toggleSleep(){ if(action)return; setPlayMenu(false); sleeping=!sleeping; playSfx(sleeping ? 'sleep' : 'bark'); $('night').style.opacity=sleeping?1:0; $('btnUyku').querySelector('.t').textContent=sleeping?'Uyandır':'Uyu'; if(!sleeping){ lastBubble=''; setBubble(pickMood()); } }
+$('btnYemek').onclick=startEat; $('btnSu').onclick=startDrink; $('btnOyun').onclick=togglePlayMenu; $('btnTuvalet').onclick=openWalkGame; $('btnUyku').onclick=toggleSleep;
+playMenu.querySelectorAll('.toyChoice').forEach(btn=>btn.onclick=()=>throwToy(btn.dataset.toy, btn.dataset.side));
+document.addEventListener('pointerdown', e=>{
+  if (!playMenu.classList.contains('on')) return;
+  if (playMenu.contains(e.target) || $('btnOyun').contains(e.target)) return;
+  setPlayMenu(false);
+});
+
+
+// ================= YURUYUS MINI OYUNU (IZINLI PARK) =================
+const WG_ASSETS = {
+  dogWalk:['yuruyus-yurume1.png','yuruyus-yurume2.png','yuruyus-yurume3.png'],
+  dogSniff:'yuruyus-koklama.png',
+  dogPee:'sprites/atlas_pee_walkgame.png',
+  dogAlert:'yuruyus-tetikte.png',
+  ownerWalk:['sahip/sahip_walk1.png','sahip/sahip_walk2.png'],
+  ownerIdle:'sahip/sahip_idle.png',
+  ownerRun:'sahip/sahip_run.png',
+  pairWalk:['sprites/walk_pair_v3_walk1.png','sprites/walk_pair_v3_walk2.png','sprites/walk_pair_v3_walk3.png','sprites/walk_pair_v3_walk4.png'],
+  pairFlee:['sprites/walk_pair_cat_run1_v1.png','sprites/walk_pair_cat_run2_v1.png','sprites/walk_pair_cat_run3_v1.png'],
+  pairIdle:'sprites/walk_pair_v3_fear.png',
+  pairSniff:'sprites/walk_pair_v3_sniff.png',
+  pairPee:'sprites/walk_pair_v3_pee.png',
+  pairPickup:'sprites/walk_pair_v2_pickup.png',
+  pairPickupSafe:'sprites/walk_pair_v2_pickup_safe.png',
+  pairCatScared:'sprites/walk_pair_cat_scared_v1.png',
+  pairHurt:'sprites/walk_atlas_hurt_v1.png',
+  pairComfort:'sprites/walk_pair_comfort_v1.png'
+};
+const WG_TARGETS = [
+  {type:'tree', action:'pee', label:'Ağaç', src:'sprites/walk_tree_v3.png', ok:true, points:18, peeCost:18, good:'Ağaç harika puan verdi!'},
+  {type:'car', action:'pee', label:'Araba', src:'sprites/walk_car_side_v3.png', ok:true, points:5, peeCost:12, good:'Arabaya düşük puan.'},
+  {type:'bush', action:'pee', label:'Çalı', src:'sprites/walk_shrub_green_v3.png', ok:true, points:24, peeCost:20, good:'Çalı kokusu efsane!'},
+  {type:'bush', action:'pee', label:'Çiçekli çalı', src:'sprites/walk_shrub_flowers_v3.png', ok:true, points:26, peeCost:22, good:'Çiçekli çalı bonus verdi!'},
+  {type:'human', action:'pee', label:'İnsan', src:'sprites/walk_human_a_idle_v3.png', angry:'sprites/walk_human_a_angry_v3.png', ok:false, points:0, peeCost:14},
+  {type:'human', action:'pee', label:'İnsan', src:'sprites/walk_human_b_idle_v3.png', angry:'sprites/walk_human_b_angry_v3.png', ok:false, points:0, peeCost:14},
+  {type:'cat', action:'cat', label:'Sokak kedileri', src:'sprites/walk_cats_idle_v1.png', angry:'sprites/walk_cats_angry_v1.png', ok:false, points:0},
+  {type:'pickup', action:'pickup', label:'Çöp', src:'sprites/walk_trash_v3.png', ok:false, points:-8, good:'Çöpü ağzına aldı.'},
+  {type:'pickup', action:'pickup', label:'Kemik', src:'sprites/walk_bone_v3.png', ok:false, points:-8, good:'Yerdeki kemiği kaptı.'}
+];
+const WG_DOG_X = 36;
+const WG_DECIDE_X = 54;
+const WG_PASS_X = 18;
+const WG_BEST_KEY = 'atlasWalkBestV2';
+const WG_W = 390, WG_H = 844;
+let wg = null;
+
+function wgBest(){ return parseInt(localStorage.getItem(WG_BEST_KEY)||'0',10) || 0; }
+function wgSetBest(v){ localStorage.setItem(WG_BEST_KEY, String(Math.max(wgBest(), v))); }
+function wgLayoutStage(){
+  const s = Math.min(innerWidth / WG_W, innerHeight / WG_H);
+  $('wgStage').style.setProperty('--wg-scale', Math.max(.45, Math.min(1.35, s)).toFixed(4));
+}
+addEventListener('resize', ()=>{ if (wg) wgLayoutStage(); });
+function wgSetPeeBar(){
+  if (!$('wgPeeFill')) return;
+  const v = wg ? wg.pee : needs.tuvalet;
+  $('wgPeeFill').style.width = Math.max(0, Math.min(100, v))+'%';
+}
+function wgFx(text,xPct,yPct,cls){
+  const d = document.createElement('div');
+  d.className = 'wgFx'+(cls?' '+cls:'');
+  d.style.left = xPct+'%'; d.style.top = yPct+'%';
+  d.textContent = text;
+  $('wgStage').appendChild(d);
+  setTimeout(()=>d.remove(),1150);
+}
+function wgPickTarget(){
+  const r = Math.random();
+  const humanChance = wg && wg.elapsed > 5 ? .22 : .12;
+  const pickupChance = wg && wg.elapsed > 8 ? .20 : .10;
+  const catChance = wg && wg.elapsed > 10 ? .14 : .05;
+  let pool;
+  if (r < catChance) pool = WG_TARGETS.filter(t => t.action === 'cat');
+  else if (r < catChance + pickupChance) pool = WG_TARGETS.filter(t => t.action === 'pickup');
+  else if (r < catChance + pickupChance + humanChance) pool = WG_TARGETS.filter(t => t.type === 'human');
+  else pool = WG_TARGETS.filter(t => t.ok);
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function wgSetPrompt(text, danger=false, pct=0){
+  const p = $('wgPrompt');
+  $('wgPromptText').textContent = text || '';
+  $('wgPromptFill').style.width = Math.max(0, Math.min(100, pct))+'%';
+  p.classList.toggle('on', !!text);
+  p.classList.toggle('danger', danger);
+}
+function wgSetControls(mode){
+  const c = $('wgControls');
+  c.classList.toggle('idle', mode === 'idle');
+  c.classList.toggle('chase', mode === 'chase');
+  c.classList.toggle('danger', mode === 'danger');
+  c.classList.toggle('cat', mode === 'cat');
+}
+function wgSetWalkPair(on){
+  const root = $('walkGame');
+  root.classList.toggle('pairMode', !!on);
+  if (on) root.classList.remove('fleeing');
+}
+function wgSetFleePair(on){
+  const root = $('walkGame');
+  root.classList.toggle('fleeing', !!on);
+  if (on) root.classList.remove('pairMode');
+}
+function wgSetPairImage(src, fleeing=false){
+  if (fleeing) {
+    $('wgFleePairImg').src = src;
+    wgSetWalkPair(false);
+    wgSetFleePair(true);
+  } else {
+    $('wgWalkPairImg').src = src;
+    wgSetFleePair(false);
+    wgSetWalkPair(true);
+  }
+}
+function wgSetDog(mode){
+  const dog = $('wgDog');
+  dog.className = '';
+  if (mode) dog.classList.add(mode);
+  if (mode === 'sniffing') $('wgDogImg').src = WG_ASSETS.dogSniff;
+  else if (mode === 'peeing') $('wgDogImg').src = WG_ASSETS.dogPee;
+  else if (mode === 'alert') $('wgDogImg').src = WG_ASSETS.dogAlert;
+}
+function wgSetOwner(src){ $('wgOwnerImg').src = src; }
+function wgUpdateLeash(){
+  if ($('walkGame').classList.contains('pairMode') || $('walkGame').classList.contains('fleeing')) return;
+  const leash = $('wgLeash');
+  const owner = $('wgOwner').getBoundingClientRect();
+  const dog = $('wgDog').getBoundingClientRect();
+  if (!owner.width || !dog.width) return;
+  const x1 = owner.left + owner.width*.78;
+  const y1 = owner.top + owner.height*.58;
+  const x2 = dog.left + dog.width*.36;
+  const y2 = dog.top + dog.height*.44;
+  const dx = x2-x1, dy = y2-y1;
+  leash.style.left = x1+'px';
+  leash.style.top = y1+'px';
+  leash.style.width = Math.max(18, Math.hypot(dx,dy))+'px';
+  leash.style.transform = `rotate(${Math.atan2(dy,dx)}rad)`;
+}
+function wgClearObjects(){
+  $('wgScene').querySelectorAll('.wgObj').forEach(n=>n.remove());
+}
+function wgSpawnItem(){
+  const def = wgPickTarget();
+  const el = document.createElement('div');
+  el.className = 'wgObj '+def.type;
+  const img = document.createElement('img');
+  img.src = def.src; img.alt = '';
+  el.appendChild(img);
+  $('wgScene').appendChild(el);
+  const item = {def, el, img, x:112, decided:false, done:false};
+  wg.items.push(item);
+  wg.spawnT = 2.8 + Math.random()*1.6 - Math.min(1.1, wg.elapsed*.018);
+}
+function wgBeginDecision(item){
+  wg.mode = 'decide';
+  wg.active = item;
+  wg.decisionT = item.def.action === 'cat' ? 1.45 : (item.def.action === 'pickup' ? 1.75 : (item.def.ok ? 1.65 : 2.15));
+  wg.decisionMax = wg.decisionT;
+  item.decided = true;
+  item.x = WG_DECIDE_X;
+  item.el.style.left = item.x+'%';
+  wgSetPairImage(item.def.action === 'cat' ? WG_ASSETS.pairCatScared : (item.def.action === 'pickup' ? WG_ASSETS.pairPickupSafe : WG_ASSETS.pairSniff));
+  wgSetControls(item.def.action === 'cat' ? 'cat' : (item.def.ok ? '' : 'danger'));
+  if (item.def.action === 'cat') {
+    item.img.src = item.def.angry || item.def.src;
+    wgFx('😱', 50, 60, 'panic');
+  }
+  const txt = item.def.action === 'cat'
+    ? 'Kötü kediler! Hemen koş!'
+    : item.def.action === 'pickup'
+    ? `${item.def.label}! İzin verme demezsen ağzına alacak.`
+    : (item.def.ok ? `${item.def.label}: izin verme demezsen Atlas işeyecek.` : `${item.def.label} geliyor! İzin verme.`);
+  wgSetPrompt(txt, !item.def.ok, 100);
+}
+function wgResumeWalk(message, reward=0){
+  if (message) wgFx(message, WG_DOG_X+8, 58, reward ? 'good' : '');
+  if (reward) {
+    wg.score = Math.max(0, wg.score + reward);
+    if (reward > 0) earnPaws(reward);
+  }
+  wg.mode = 'walk';
+  wg.active = null;
+  wgSetPairImage(WG_ASSETS.pairWalk[wg.pairFrame || 0]);
+  wgSetPrompt('', false, 0);
+  wgSetControls('idle');
+}
+function wgAllowPee(){
+  if (!wg || wg.over || wg.mode !== 'decide' || !wg.active) return;
+  const item = wg.active;
+  if (item.def.action === 'pickup') { wgAllowPickup(); return; }
+  if (item.def.action === 'cat') { wgStartCatRun(item); return; }
+  if (item.def.ok && wg.pee < item.def.peeCost) {
+    item.done = true;
+    wgResumeWalk('Çiş barı boşaldı', 0);
+    return;
+  }
+  wg.mode = 'pee';
+  wg.peeT = item.def.ok ? .85 : .55;
+  wgSetPairImage(WG_ASSETS.pairPee);
+  wgSetControls('idle');
+  playSfx('toilet');
+  wgSetPrompt(item.def.ok ? 'Atlas durdu ve işaretliyor.' : 'Eyvah, izin vermemen gerekiyordu!', !item.def.ok, 100);
+  if (!item.def.ok) {
+    item.img.src = item.def.angry;
+    item.el.className = 'wgObj human chaser';
+  }
+}
+function wgAllowPickup(){
+  const item = wg.active;
+  if (!item || item.def.action !== 'pickup') return;
+  wg.mode = 'pickup';
+  wg.pickupT = .75;
+  wgSetPairImage(WG_ASSETS.pairPickup);
+  wgSetControls('idle');
+  wgSetPrompt('Eyvah, ağzına aldı!', true, 100);
+}
+function wgPreventAction(){
+  if (!wg || wg.over || wg.mode !== 'decide' || !wg.active) return;
+  const item = wg.active;
+  item.done = true;
+  if (item.def.ok) wgResumeWalk('İzin vermedin', 0);
+  else if (item.def.action === 'cat') {
+    wgStartCatRun(item);
+  }
+  else if (item.def.action === 'pickup') {
+    wg.safePickups++;
+    wgResumeWalk('Ağzına almadı +8', 8);
+  } else {
+    wg.safePeople++;
+    wgResumeWalk('Kibarca geçtiniz +6', 6);
+  }
+}
+function wgStartCatRun(item){
+  if (!wg || wg.over || !item) return;
+  wg.mode = 'catrun';
+  wg.chaseT = 4.2;
+  wg.chaseMax = wg.chaseT;
+  wg.stamina = 68;
+  wg.fleeX = 18;
+  wg.chaserX = 42;
+  wg.items.filter(i=>i!==item).forEach(i=>i.el.remove());
+  wg.items = [item];
+  item.img.src = item.def.angry || item.def.src;
+  item.el.className = 'wgObj cat chaser';
+  $('wgFleePair').style.left = wg.fleeX+'px';
+  wgSetPairImage(WG_ASSETS.pairFlee[0], true);
+  wgSetControls('chase');
+  wgSetPrompt('Koş! Kediler arkada kalmalı.', true, wg.stamina);
+  wgFx('😱', 42, 62, 'panic');
+  playSfx('run');
+}
+function wgCatAttack(){
+  if (!wg || wg.over) return;
+  wg.over = true;
+  wg.sickCount++;
+  localStorage.setItem('atlasCatTroublePending','1');
+  needs.sevgi = Math.max(0, needs.sevgi - 12);
+  needs.enerji = Math.max(0, needs.enerji - 18);
+  updateHUD();
+  wgSetPairImage(WG_ASSETS.pairHurt);
+  wgSetPrompt('Atlas üzüldü... teselli zamanı.', true, 0);
+  wgSetControls('idle');
+  $('wgEndBadge').style.display = 'none';
+  $('wgEndTitle').textContent = 'Kediler Atlası korkuttu';
+  $('wgEndText').textContent = 'Atlas ağladı, annesi onu teselli etti. Veteriner/hastalık senaryosuna sonra bağlayacağız.';
+  $('wgEndCard').classList.add('on');
+  setTimeout(()=>{ if (wg && wg.over) wgSetPairImage(WG_ASSETS.pairComfort); }, 900);
+}
+function wgFinishPee(){
+  const item = wg.active;
+  item.done = true;
+  if (item.def.ok) {
+    item.el.classList.add('marked');
+    wg.marked++;
+    wg.pee = Math.max(0, wg.pee - item.def.peeCost);
+    needs.tuvalet = wg.pee;
+    wgSetPeeBar();
+    updateHUD();
+    wgResumeWalk(item.def.good+' +'+item.def.points, item.def.points);
+  } else {
+    wgStartChase(item);
+  }
+}
+function wgFinishPickup(){
+  const item = wg.active;
+  item.done = true;
+  wg.sickCount++;
+  localStorage.setItem('atlasSickPending','1');
+  needs.enerji = Math.max(0, needs.enerji - 12);
+  needs.yemek = Math.max(0, needs.yemek - 8);
+  item.el.classList.add('marked');
+  wgResumeWalk('Atlas bunu yedi, hasta olabilir -8', -8);
+}
+function wgStartChase(item){
+  wg.mode = 'chase';
+  wg.chaseT = 4.8;
+  wg.chaseMax = wg.chaseT;
+  wg.stamina = 100;
+  wg.fleeX = 18;
+  wg.chaserX = 30;
+  wg.fleeFrame = 0;
+  wg.items.filter(i=>i!==item).forEach(i=>i.el.remove());
+  wg.items = [item];
+  $('wgFleePair').style.left = wg.fleeX+'px';
+  wgSetPairImage(WG_ASSETS.pairFlee[0], true);
+  wgSetControls('chase');
+  wgSetPrompt('Kızdı! Atlas ve sahibiyle kaç.', true, wg.stamina);
+  playSfx('bark');
+  item.x = wg.chaserX;
+  item.el.style.left = item.x+'%';
+}
+function wgRunTap(){
+  if (!wg || wg.over) return;
+  if (wg.mode === 'decide' && wg.active?.def?.action === 'cat') {
+    wgStartCatRun(wg.active);
+    return;
+  }
+  if (wg.mode === 'chase' || wg.mode === 'catrun') {
+    wg.stamina = Math.min(100, wg.stamina + 20);
+    wg.fleeX = Math.max(10, (wg.fleeX || 18) - 2);
+    $('wgFleePair').style.left = wg.fleeX+'px';
+    wgFx('Hız!', WG_DOG_X+8+Math.random()*10, 75, 'warn');
+    playSfx('run');
+  }
+}
+function openWalkGame(){
+  if (action || sleeping || wg) return;
+  setPlayMenu(false);
+  wg = {
+    elapsed:0, spawnT:.9, items:[], active:null,
+    mode:'walk', over:false, paused:false, score:0, marked:0, safePeople:0, safePickups:0, sickCount:0, pendingReward:0, pee:Math.max(0, Math.min(100, needs.tuvalet)),
+    dogT:0, dogFrame:0, ownerT:0, ownerFrame:0, pairT:0, pairFrame:0, fleeX:18, last:performance.now()
+  };
+  wgLayoutStage();
+  wgClearObjects();
+  wgSetDog('');
+  $('wgDogImg').src = WG_ASSETS.dogWalk[0];
+  wgSetOwner(WG_ASSETS.ownerWalk[0]);
+  $('wgWalkPairImg').src = WG_ASSETS.pairWalk[0];
+  $('wgFleePairImg').src = WG_ASSETS.pairFlee[0];
+  wgSetPairImage(WG_ASSETS.pairWalk[0]);
+  $('wgDog').style.transform = 'translateX(-50%)';
+  $('wgScore').textContent = '0 puan';
+  $('wgBest').textContent = 'En iyi: '+wgBest()+' puan';
+  wgSetPeeBar();
+  $('wgEndCard').classList.remove('on');
+  $('wgEndBadge').style.display = 'none';
+  wgSetPrompt('', false, 0);
+  wgSetControls('idle');
+  $('walkGame').classList.add('on');
+  requestAnimationFrame(wgTick);
+}
+function wgAnimate(dt){
+  wg.dogT += dt; wg.ownerT += dt; wg.pairT = (wg.pairT || 0) + dt;
+  if (wg.mode === 'walk') {
+    if (WG_ASSETS.pairWalk.length > 1 && wg.pairT > .18) {
+      wg.pairT = 0; wg.pairFrame = ((wg.pairFrame || 0)+1)%WG_ASSETS.pairWalk.length;
+      $('wgWalkPairImg').src = WG_ASSETS.pairWalk[wg.pairFrame];
+    }
+    if (wg.dogT > .15) {
+      wg.dogT = 0; wg.dogFrame = (wg.dogFrame+1)%WG_ASSETS.dogWalk.length;
+      $('wgDogImg').src = WG_ASSETS.dogWalk[wg.dogFrame];
+    }
+    if (wg.ownerT > .22) {
+      wg.ownerT = 0; wg.ownerFrame = (wg.ownerFrame+1)%WG_ASSETS.ownerWalk.length;
+      wgSetOwner(WG_ASSETS.ownerWalk[wg.ownerFrame]);
+    }
+  } else if (wg.mode === 'chase' || wg.mode === 'catrun') {
+    if (wg.pairT > .08) {
+      wg.pairT = 0; wg.pairFrame = ((wg.pairFrame || 0)+1)%WG_ASSETS.pairFlee.length;
+      $('wgFleePairImg').src = WG_ASSETS.pairFlee[wg.pairFrame];
+    }
+  }
+}
+function wgTick(now){
+  if (!wg) return;
+  requestAnimationFrame(wgTick);
+  const dt = Math.min((now-wg.last)/1000,.05); wg.last = now;
+  wgUpdateLeash();
+  if (wg.over || wg.paused) return;
+  wg.elapsed += dt;
+  wgAnimate(dt);
+  $('wgScore').textContent = wg.score+' puan';
+  $('wgBest').textContent = 'En iyi: '+Math.max(wgBest(), wg.score)+' puan';
+
+  if (wg.mode === 'walk') {
+    wg.spawnT -= dt;
+    if (wg.spawnT <= 0) wgSpawnItem();
+  } else if (wg.mode === 'decide') {
+    wg.decisionT -= dt;
+    wgSetPrompt($('wgPromptText').textContent, !wg.active.def.ok, (wg.decisionT/wg.decisionMax)*100);
+    if (wg.decisionT <= 0) {
+      if (wg.active.def.action === 'pickup') wgAllowPickup();
+      else wgAllowPee();
+    }
+  } else if (wg.mode === 'pee') {
+    wg.peeT -= dt;
+    wgSetPrompt($('wgPromptText').textContent, !wg.active.def.ok, Math.max(0, wg.peeT/.85*100));
+    if (wg.peeT <= 0) wgFinishPee();
+  } else if (wg.mode === 'pickup') {
+    wg.pickupT -= dt;
+    wgSetPrompt($('wgPromptText').textContent, true, Math.max(0, wg.pickupT/.75*100));
+    if (wg.pickupT <= 0) wgFinishPickup();
+  } else if (wg.mode === 'chase' || wg.mode === 'catrun') {
+    wg.chaseT -= dt;
+    wg.stamina = Math.max(0, wg.stamina - dt*19);
+    wg.fleeX = Math.min(28, (wg.fleeX || 18) + dt*(wg.stamina < 28 ? 8 : 2.2));
+    $('wgFleePair').style.left = wg.fleeX+'px';
+    wgSetPrompt(wg.mode === 'catrun' ? 'Koş! Kediler arkada kalmalı.' : 'Kızdı! Atlas ve sahibiyle kaç.', true, wg.stamina);
+    if (wg.active) {
+      wg.chaserX = (wg.chaserX ?? 30) - dt*(wg.stamina > 35 ? (wg.mode === 'catrun' ? 21 : 18) : 7);
+      wg.active.x = wg.chaserX + Math.sin(wg.elapsed*9)*1.4;
+      wg.active.el.style.left = wg.active.x+'%';
+    }
+    if (wg.stamina <= 0 && (wg.chaserX ?? 0) > -10) {
+      if (wg.mode === 'catrun') wgCatAttack();
+      else wgGameOver('Yakalandınız!');
+      return;
+    }
+    if (wg.chaseT <= 0 || (wg.chaserX ?? 0) < -20) {
+      if (wg.active) { wg.active.el.remove(); wg.items = wg.items.filter(i=>i!==wg.active); }
+      wgResumeWalk(wg.mode === 'catrun' ? 'Kediler arkada kaldı +18' : 'Kaçtınız +14', wg.mode === 'catrun' ? 18 : 14);
+    }
+  }
+
+  const speed = wg.mode === 'walk' ? Math.min(18 + wg.elapsed*.28, 28) : ((wg.mode === 'chase' || wg.mode === 'catrun') ? 66 + (100-wg.stamina)*.12 : 0);
+  for (let i=wg.items.length-1;i>=0;i--) {
+    const item = wg.items[i];
+    if (item === wg.active && (wg.mode === 'decide' || wg.mode === 'pee' || wg.mode === 'pickup' || wg.mode === 'chase' || wg.mode === 'catrun')) continue;
+    item.x -= speed*dt;
+    item.el.style.left = item.x+'%';
+    if (!item.decided && item.x <= WG_DECIDE_X && item.x > WG_PASS_X) {
+      wgBeginDecision(item);
+      continue;
+    }
+    if (item.x < -22) {
+      item.el.remove();
+      wg.items.splice(i,1);
+    }
+  }
+}
+function wgGameOver(title='Yürüyüş bitti!'){
+  if (!wg || wg.over) return;
+  wg.over = true;
+  playSfx('bark');
+  const wgEl = $('walkGame');
+  wgEl.classList.add('shake');
+  setTimeout(()=>wgEl.classList.remove('shake'),340);
+  const isRecord = wg.score > wgBest();
+  if (isRecord) wgSetBest(wg.score);
+  const finishReward = Math.max(8, Math.round(wg.elapsed*.65));
+  wg.score += finishReward;
+  earnPaws(finishReward);
+  $('wgEndBadge').style.display = isRecord ? 'block' : 'none';
+  $('wgEndTitle').textContent = title;
+  $('wgEndText').textContent = wg.marked+' doğru hedef · '+wg.safePeople+' kişiye izin vermedin · '+wg.safePickups+' şeyi engelledin · '+(wg.sickCount ? wg.sickCount+' zararlı şey yedi · ' : '')+wg.score+' puan';
+  $('wgBest').textContent = 'En iyi: '+Math.max(wgBest(),wg.score)+' puan';
+  wgSetPrompt('', false, 0);
+  wgSetControls('idle');
+  wgSetWalkPair(false);
+  wgSetFleePair(false);
+  $('wgEndCard').classList.add('on');
+}
+function wgClose(){
+  const survived = wg ? wg.elapsed : 0;
+  $('walkGame').classList.remove('on');
+  wgSetWalkPair(false);
+  wgSetFleePair(false);
+  wgClearObjects();
+  wgSetPrompt('', false, 0);
+  wg = null;
+  needs.tuvalet = Math.max(0, Math.min(100, needs.tuvalet + Math.max(4, survived*.18)));
+  needs.oyun = Math.min(100, needs.oyun+12);
+  needs.enerji = Math.max(0, needs.enerji-6);
+  updateHUD();
+  toast('Eve döndünüz!');
+  saveState();
+}
+
+$('wgPeeBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); if (wg?.active?.def?.action === 'pickup') wgAllowPickup(); else wgAllowPee(); });
+$('wgCancelBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); wgPreventAction(); });
+$('wgRunBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); wgRunTap(); });
+$('wgScene').addEventListener('pointerdown', e=>{ if (wg && (wg.mode === 'chase' || wg.mode === 'catrun')) { e.preventDefault(); wgRunTap(); } });
+addEventListener('keydown', e=>{
+  if (!wg || wg.over) return;
+  if (e.code==='Space' || e.code==='ArrowUp'){
+    e.preventDefault();
+    if (!e.repeat) {
+      if (wg.mode === 'decide') wgPreventAction();
+      else wgRunTap();
+    }
+  }
+  if (e.code==='Enter'){ e.preventDefault(); if (!e.repeat) { if (wg?.active?.def?.action === 'pickup') wgAllowPickup(); else wgAllowPee(); } }
+  if (e.code==='Escape' || e.code==='ArrowDown'){ e.preventDefault(); wgPreventAction(); }
+});
+document.addEventListener('visibilitychange', ()=>{ if (wg) wg.paused = document.hidden; });
+
+$('wgClose').onclick = ()=>{ if (wg && !wg.over) wgGameOver('Yürüyüş sonlandı'); };
+$('wgEndBtn').onclick = wgClose;
+
+function isStandalone(){
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+function isIOS(){
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function showInstallTip(text){
+  if (isStandalone() || localStorage.getItem('atlas-install-dismissed') === '1') return;
+  installText.textContent = text;
+  installTip.classList.add('on');
+}
+installClose.onclick=()=>{
+  installTip.classList.remove('on');
+  localStorage.setItem('atlas-install-dismissed','1');
+};
+window.addEventListener('beforeinstallprompt', e=>{
+  e.preventDefault();
+  installPromptEvent=e;
+  showInstallTip('Atlas’ı uygulama gibi kullanmak için buraya dokunup yükleyebilirsin.');
+});
+installTip.addEventListener('click', async e=>{
+  if (e.target === installClose) return;
+  if (!installPromptEvent) return;
+  installTip.classList.remove('on');
+  installPromptEvent.prompt();
+  await installPromptEvent.userChoice.catch(()=>{});
+  installPromptEvent=null;
+});
+window.addEventListener('appinstalled', ()=>{
+  installTip.classList.remove('on');
+  localStorage.setItem('atlas-install-dismissed','1');
+});
+setTimeout(()=>{
+  if (isIOS()) showInstallTip('iPhone’da uygulama gibi kullanmak için Paylaş simgesine dokun, sonra “Ana Ekrana Ekle” seç.');
+}, 1800);
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+}
+
+let petting=false,lastPet=0,petAccum=0,activePetPointer=null;
+function pointInsideDog(p, pad=46){
+  const r = dogWrap.getBoundingClientRect();
+  return p.x>=r.left-pad && p.x<=r.right+pad && p.y>=r.top-pad && p.y<=r.bottom+pad;
+}
+function petAtPoint(p, force=false){
+  if (sleeping || (action && action !== 'topSevinc')) return;
+  if (!pointInsideDog(p)) return;
+  const now=performance.now();
+  if (!force && now-lastPet<82) return;
+  lastPet=now;
+  needs.sevgi=Math.min(100,needs.sevgi+(force ? 1.8 : 2.4));
+  petAccum+=force ? 1.8 : 2.4;
+  if (force || petAccum < 5) playSfx('petTap');
+  fx('❤️',p.x-13+(Math.random()-.5)*30,p.y-30);
+  if(petAccum>=20){petAccum=0; earnPaws(5,p.x-30,p.y-60);}
+}
+function startPettingAt(p, e){
+  if(sleeping || (action && action !== 'topSevinc') || !pointInsideDog(p)) return;
+  e?.preventDefault?.();
+  petting=true;
+  petAtPoint(p, true);
+}
+petHit.addEventListener('pointerdown',e=>{
+  activePetPointer=e.pointerId;
+  petHit.setPointerCapture?.(e.pointerId);
+  startPettingAt({x:e.clientX,y:e.clientY}, e);
+});
+dogWrap.addEventListener('pointerdown',e=>{
+  activePetPointer=e.pointerId;
+  petHit.setPointerCapture?.(e.pointerId);
+  startPettingAt({x:e.clientX,y:e.clientY}, e);
+});
+addEventListener('pointermove',e=>{
+  if(!petting || (activePetPointer!==null && e.pointerId!==activePetPointer)) return;
+  e.preventDefault();
+  petAtPoint({x:e.clientX,y:e.clientY});
+});
+function stopPetting(e){
+  if(activePetPointer!==null) petHit.releasePointerCapture?.(activePetPointer);
+  petting=false; activePetPointer=null;
+}
+addEventListener('pointerup',stopPetting);
+addEventListener('pointercancel',stopPetting);
+petHit.addEventListener('lostpointercapture',stopPetting);
+
+let last=performance.now(), hudTimer=0, zzzTimer=0, fxTimer=0;
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt=Math.min((now-last)/1000,.05); last=now; t+=dt;
+  for(const k in needs){ let d=DECAY[k]*dt; if(sleeping)d*=(k==='enerji')?0:.3; needs[k]=Math.max(0,needs[k]-d); }
+  if(sleeping){ needs.enerji=Math.min(100,needs.enerji+5*dt); if(needs.enerji>=100){ toggleSleep(); toast('Atlas dinlendi ve uyandı!'); } }
+  const dp=dogScreenPos();
+  if(action==='ye'){ needs.yemek=Math.min(100,needs.yemek+11*dt); actionTimer-=dt; if(Math.random()<dt*3)fx('🍖',dp.x+40,dp.y+120); if(actionTimer<=0){action=null; $('food').classList.remove('on'); earnPaws(10); toast('Afiyet olsun!'); moveTo(0);} }
+  else if(action==='ic'){ needs.su=Math.min(100,needs.su+14*dt); actionTimer-=dt; if(Math.random()<dt*3)fx('💧',dp.x-40,dp.y+120); if(actionTimer<=0){action=null; $('water').classList.remove('on'); earnPaws(8); toast('Su çok iyi geldi!'); moveTo(0);} }
+  else if(action==='topKovala'){
+    const b=ballEl;
+    toyThrowT+=dt;
+    if(toyThrowT<.62 && toyStart && toyTarget){
+      const p=Math.min(1,toyThrowT/.62);
+      const ease=1-Math.pow(1-p,3);
+      const arc=Math.sin(p*Math.PI)*Math.min(110,innerHeight*.18);
+      const x=toyStart.x+(toyTarget.x-toyStart.x)*ease;
+      const y=toyStart.y+(toyTarget.y-toyStart.y)*ease-arc;
+      b.style.left=x+'px';
+      b.style.top=y+'px';
+      b.style.bottom='auto';
+      b.style.transform=`translate(-50%,-50%) rotate(${p*420-24}deg) scale(${.88+p*.22})`;
+      if (toyKind !== 'plush') moveTo(ballX);
+    } else {
+      if (toyTarget && toyThrowT - dt < .62) {
+        const landed = (toyTarget.x / innerWidth - .5) * 100;
+        ballX = Math.max(-38, Math.min(38, landed));
+        ballY = 0;
+      }
+      ballVY+=120*dt; ballY+=ballVY*dt; ballX+=ballVX*dt; if(ballY>0){ballY=0; ballVY=-Math.abs(ballVY)*.55; ballVX*=.9;} if(ballX>36||ballX<-36)ballVX*=-1;
+      b.style.left='calc(50% + '+ballX+'vw)';
+      b.style.top='auto';
+      b.style.bottom='calc(16% + '+(-ballY)*.35+'vh)';
+      b.style.transform=`translate(-50%,50%) rotate(${t*320}deg) scale(1)`;
+      if (toyKind !== 'plush') moveTo(ballX);
+    }
+    actionTimer-=dt; const catchRadius = toyKind==='plush' ? 9 : 5;
+    const caught=toyThrowT>.65&&Math.abs(dogX-ballX)<catchRadius&&ballY>-8;
+    if(caught||actionTimer<=0){ if(caught){ needs.oyun=Math.min(100,needs.oyun+(toyKind==='plush'?26:32)); needs.enerji=Math.max(0,needs.enerji-(toyKind==='plush'?5:8)); earnPaws(toyKind==='plush'?10:12); toast((TOYS[toyKind]?.label||'Oyuncak')+' yakalandı!'); action='topSevinc'; actionTimer=(toyKind==='plush'?4.6:1.3); setBubble(toyKind==='plush'?'pelus':'top'); fx('✨',dp.x-20,dp.y); fx('✨',dp.x+30,dp.y-20); } else action=null; b.classList.remove('on'); movingCb=null; targetX=dogX; if(!caught)moveTo(0); }
+  } else if(action==='topSevinc'){ actionTimer-=dt; if(actionTimer<=0){ action=null; moveTo(0); } }
+  else if(action==='yuruyus'){ actionTimer-=dt; if(Math.random()<dt*2)fx('✨',innerWidth*.86,innerHeight*.62); if(actionTimer<=0){ action=null; needs.tuvalet=100; earnPaws(10); toast('Rahatladı!'); setTimeout(()=>$('tree').classList.remove('on'),700); moveTo(0); } }
+  const isMoving=updateMove(dt);
+  dogWrap.style.transform='translateX(calc(-50% + '+dogX+'vw))';
+  shadow.style.transform='translateX(calc(-50% + '+dogX+'vw))';
+  if(!isMoving){ mood=pickMood(); if(!action)setBubble(petting&&!sleeping?'sevil':mood); applyMoodVisual(); }
+  placeBubble();
+  if(sleeping){ zzzTimer-=dt; if(zzzTimer<=0){ zzzTimer=1.2; fx('💤',dp.x+50,dp.y); } }
+  if(mood==='oyunIstiyor'&&!action&&!sleeping){ fxTimer-=dt; if(fxTimer<=0){ fxTimer=2.4; fx('🎵',dp.x+(Math.random()-.5)*80,dp.y-10); } }
+  monitorHungryBarkLoop();
+  monitorYawnLoop();
+  monitorThirstLoop();
+  drawDog(ctx,cvs);
+  hudTimer-=dt; if(hudTimer<=0){hudTimer=.25; updateHUD();}
+}
+$('startBtn').onclick=async()=>{
+  if (startBtnEl.disabled) return;
+  started=true;
+  action=null; movingCb=null; dogX=0; targetX=0; facing=1;
+  stopAllVideos();
+  const firstVideo = videos.idle;
+  const firstPlay = firstVideo.play().catch(()=>{});
+  await unlockSfx();
+  await firstPlay;
+  const s=$('splash'); s.style.opacity=0; setTimeout(()=>{ s.remove(); },650);
+  if (welcomeBackMsg){ setBubble('mutlu'); toast(welcomeBackMsg); } else setBubble('mutlu');
+};
+setClip('idle'); updateHUD(); requestAnimationFrame(tick); preloadAll();
+</script>
+</body>
+</html>
